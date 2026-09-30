@@ -650,6 +650,24 @@ public class Launcher extends StatefulActivity<LauncherState>
         }
     }
 
+    // Yasvara: re-resolve the theme against the new overlays, then rebind every item so views
+    // inflated with the old colours are replaced, as a grid change does.
+    @Override
+    protected void onAssetsPathsChanged() {
+        Trace.beginSection("Launcher#onAssetsPathsChanged");
+        try {
+            getTheme().rebase();
+            reapplyUi();
+            if (useModelRepositoryBinding()) {
+                modelCallbacks.rebindOnConfigChange();
+            } else {
+                mModel.rebindCallbacks("rebinding-due-to-assets-paths-change");
+            }
+        } finally {
+            Trace.endSection();
+        }
+    }
+
     private void updateFixedLandscape() {
         if (getDeviceProfile().getDeviceProperties().isLargeScreen()) {
             // Tablet do not use fixed landscape mode, make sure it can't be activated by mistake

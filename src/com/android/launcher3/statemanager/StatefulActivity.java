@@ -20,6 +20,7 @@ import static android.content.pm.ActivityInfo.CONFIG_SCREEN_SIZE;
 
 import static com.android.launcher3.LauncherState.FLAG_NON_INTERACTIVE;
 
+import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.os.Bundle;
 import android.os.Handler;
@@ -182,6 +183,11 @@ public abstract class StatefulActivity<STATE_TYPE extends BaseState<STATE_TYPE>>
                 || rotation != mOldRotation) {
             onHandleConfigurationChanged();
         }
+        // Yasvara: theme overlays (colours, icon shape, fonts) are applied in place, without the
+        // relaunch the system would otherwise do (the manifest declares assetsPaths).
+        if ((diff & ActivityInfo.CONFIG_ASSETS_PATHS) != 0) {
+            onAssetsPathsChanged();
+        }
 
         mOldConfig.setTo(newConfig);
         mOldRotation = rotation;
@@ -191,5 +197,11 @@ public abstract class StatefulActivity<STATE_TYPE extends BaseState<STATE_TYPE>>
      * Logic for when device configuration changes (rotation, screen size change etc.)
      */
     protected abstract void onHandleConfigurationChanged();
+
+    /**
+     * Yasvara: the resource overlays changed. Resources already read the new values; views that
+     * resolved theme attributes at inflation must be refreshed.
+     */
+    protected void onAssetsPathsChanged() { }
 
 }
