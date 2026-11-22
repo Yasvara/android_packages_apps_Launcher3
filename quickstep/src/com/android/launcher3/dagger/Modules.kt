@@ -340,6 +340,7 @@ object TaskOverlayModule {
             TaskShortcutFactory.PIN,
             TaskShortcutFactory.INSTALL,
             TaskShortcutFactory.FREE_FORM,
+            com.android.quickstep.YasLayangTaskShortcut.FACTORY,
             desktopShortcutFactory,
             externalDisplayShortcutFactory,
             aspectRatioSystemShortcutFactory,

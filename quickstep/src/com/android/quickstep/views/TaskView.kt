@@ -1251,7 +1251,16 @@ constructor(
         traceSection("TaskView.setIconState") {
             if (state is TaskData.Data) {
                 setIcon(container.iconView, state.icon)
-                container.iconView.setText(state.title)
+                // Yasvara: Layang cards carry a "Floating" badge.
+                val layang =
+                    com.android.launcher3.yasvara.YasLayangState.isLayang(container.task.key.id)
+                container.iconView.setText(
+                    if (layang && state.title != null) {
+                        "${state.title} · ${context.getString(R.string.yas_layang_badge)}"
+                    } else {
+                        state.title
+                    }
+                )
             } else {
                 setIcon(container.iconView, null)
                 container.iconView.setText(null)

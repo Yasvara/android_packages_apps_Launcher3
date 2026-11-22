@@ -17,5 +17,9 @@
 <permissions>
     <privapp-permissions package="com.android.launcher3">
         <permission name="android.permission.ACCESS_CONTEXTUAL_SEARCH" />
+        <!-- Yasvara: Pause / Resume updates shortcut -->
+        <permission name="yasvara.permission.MANAGE_UPDATE_POLICY" />
+        <!-- Yasvara: "Floating window" shortcut and Recents action -->
+        <permission name="yasvara.permission.MANAGE_LAYANG" />
     </privapp-permissions>
 </permissions>

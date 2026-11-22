@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The Yasvara Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="yas_layang_open">Jendela mengambang</string>
+    <string name="yas_layang_fullscreen">Layar penuh</string>
+    <string name="yas_layang_badge">Mengambang</string>
+    <string name="yas_layang_blocked">Aplikasi ini tidak bisa dibuka sebagai jendela mengambang</string>
+    <string name="yas_layang_disabled">Jendela mengambang dimatikan</string>
+    <string name="yas_layang_failed">Gagal membuka jendela mengambang</string>
+</resources>
