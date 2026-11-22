@@ -16,17 +16,23 @@
 package com.android.launcher3.icons;
 
 import android.content.Context;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageItemInfo;
 import android.content.res.Resources;
 import android.content.res.XmlResourceParser;
+import android.graphics.drawable.Drawable;
 import android.text.TextUtils;
 import android.util.ArrayMap;
 import android.util.Log;
+
+import androidx.annotation.NonNull;
 
 import com.android.launcher3.R;
 import com.android.launcher3.config.FeatureFlags;
 import com.android.launcher3.dagger.ApplicationContext;
 import com.android.launcher3.dagger.LauncherAppSingleton;
 import com.android.launcher3.graphics.ThemeManager;
+import com.android.launcher3.yasvara.YasIconPack;
 
 import org.xmlpull.v1.XmlPullParser;
 
@@ -72,6 +78,16 @@ public class LauncherIconProvider extends IconProvider {
         mSystemState = mSystemState.withTheme(
                 mThemeManager.getIconState().getThemeCode(),
                 mThemeManager.getIconState().isCircle());
+    }
+
+    // Yasvara: the chosen icon pack draws first, and dresses what it does not draw (
+    // §4.4). The pack's code is part of the theme code, so cached icons follow a change.
+    @Override
+    protected Drawable loadPackageIcon(
+            @NonNull PackageItemInfo info, @NonNull ApplicationInfo appInfo, int density) {
+        Drawable original = super.loadPackageIcon(info, appInfo, density);
+        YasIconPack pack = mThemeManager.getIconState().getIconPack();
+        return pack == null ? original : pack.iconFor(info, density, original);
     }
 
     private Map<String, ThemeData> getThemedIconMap() {

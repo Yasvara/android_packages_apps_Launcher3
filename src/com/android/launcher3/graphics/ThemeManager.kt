@@ -45,6 +45,9 @@ import com.android.launcher3.util.ListenableRef
 import com.android.launcher3.util.LooperExecutor
 import com.android.launcher3.util.MutableListenableRef
 import com.android.launcher3.util.SafeCloseable
+import com.android.launcher3.yasvara.YasIconPack
+import com.android.launcher3.yasvara.YasIconPackWatcher
+import com.android.launcher3.yasvara.YasThemeIcons
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.inject.Inject
 import javax.inject.Named
@@ -105,6 +108,11 @@ constructor(
         }
         prefs.addListener(prefListener, PREF_ICON_SHAPE)
         lifecycle.addCloseable(themePreference.forEach(mainExecutor) { verifyIconState() })
+        // Yasvara: the icon shape and pack chosen in Laras.
+        lifecycle.addCloseable(YasThemeIcons.observe(context) { verifyIconState() })
+        lifecycle.addCloseable(
+            YasIconPackWatcher.watch(context, { iconState.iconPackName }) { verifyIconState() }
+        )
         lifecycle.addCloseable {
             prefs.removeListener(prefListener, PREF_ICON_SHAPE)
             iconState.closeController()
@@ -145,10 +153,13 @@ constructor(
     }
 
     private fun parseIconState(oldState: IconState?): IconState {
+        // Yasvara: the shape in yasvara_theme wins over the launcher's own preference.
+        val yasIcons = YasThemeIcons.read(context)
         val shapeModel =
-            prefs.get(PREF_ICON_SHAPE).let { shapeOverride ->
-                ShapesProvider.iconShapes.firstOrNull { it.key == shapeOverride }
-            }
+            (yasIcons.iconShape?.let { key -> ShapesProvider.iconShapes.firstOrNull { it.key == key } }
+                ?: prefs.get(PREF_ICON_SHAPE).let { shapeOverride ->
+                    ShapesProvider.iconShapes.firstOrNull { it.key == shapeOverride }
+                })
         val iconMask =
             when {
                 shapeModel != null -> shapeModel.pathString
@@ -182,7 +193,14 @@ constructor(
                 }
 
         val themeKey = themePreference.value
-        val themeCode = themeKey?.toString() ?: "no-theme"
+        // Yasvara: the icon pack, kept while its package and version stay the same.
+        val iconPack =
+            yasIcons.iconPack?.let { name ->
+                oldState?.iconPack?.takeIf { it.packageName == name && it.isCurrent(context) }
+                    ?: YasIconPack.load(context, name)
+            }
+        val themeCode =
+            (themeKey?.toString() ?: "no-theme") + (iconPack?.let { "|${it.code}" } ?: "")
 
         val iconControllerFactory =
             if (oldState?.themeCode == themeCode) {
@@ -201,6 +219,8 @@ constructor(
             shapeRadius = shapeModel?.shapeRadius ?: DEFAULT_ICON_RADIUS,
             themeCode = themeCode,
             fileShape = fileShape,
+            iconPack = iconPack,
+            iconPackName = yasIcons.iconPack,
         )
     }
 
@@ -215,6 +235,10 @@ constructor(
         val folderShape: ShapeDelegate,
         val shapeRadius: Float,
         val fileShape: ShapeDelegate,
+        /** Yasvara: the icon pack in use, if any. */
+        val iconPack: YasIconPack? = null,
+        /** Yasvara: the pack chosen, also while it is not installed. */
+        val iconPackName: String? = null,
     ) {
         val iconShapeInfo = IconShapeInfo.fromPath(iconShape.getPath(), DEFAULT_PATH_SIZE_INT)
     }

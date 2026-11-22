@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The Yasvara Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<!-- Material Symbols "pause_circle". -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+        android:width="24dp"
+        android:height="24dp"
+        android:viewportWidth="24"
+        android:viewportHeight="24"
+        android:tint="@color/materialColorOnSurface">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M9,16h2V8H9V16zM13,16h2V8h-2V16zM12,22c-5.52,0 -10,-4.48 -10,-10S6.48,2 12,2s10,4.48 10,10S17.52,22 12,22zM12,20c4.41,0 8,-3.59 8,-8s-3.59,-8 -8,-8s-8,3.59 -8,8S7.59,20 12,20z" />
+</vector>

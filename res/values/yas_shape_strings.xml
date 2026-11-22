@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The Yasvara Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <!-- Names of the Yasvara icon shapes, shown in the shape picker. -->
+    <string name="yas_cookie9_shape_title">9-sided cookie</string>
+    <string name="yas_cookie12_shape_title">12-sided cookie</string>
+    <string name="yas_clover4_shape_title">4-leaf clover</string>
+    <string name="yas_clover8_shape_title">8-leaf clover</string>
+    <string name="yas_soft_burst_shape_title">Soft burst</string>
+    <string name="yas_sunny_shape_title">Sunny</string>
+</resources>

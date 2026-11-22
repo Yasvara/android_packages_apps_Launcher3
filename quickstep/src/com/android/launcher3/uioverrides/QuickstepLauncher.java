@@ -193,6 +193,8 @@ import com.android.launcher3.util.StartActivityParams;
 import com.android.launcher3.util.TouchController;
 import com.android.launcher3.util.WindowBlurState;
 import com.android.launcher3.views.FloatingIconView;
+import com.android.launcher3.yasvara.YasLayangShortcut;
+import com.android.launcher3.yasvara.YasUpdateShortcut;
 import com.android.quickstep.BaseContainerInterface;
 import com.android.quickstep.LauncherActivityInterface;
 import com.android.quickstep.OverviewComponentObserver;
@@ -553,6 +555,8 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
             shortcuts.add(ADD_TO_HOME_SCREEN);
         }
         shortcuts.add(DONT_SUGGEST_APP);
+        shortcuts.add(YasLayangShortcut.FACTORY);
+        shortcuts.add(YasUpdateShortcut.FACTORY);
         shortcuts.add(PRIVATE_PROFILE_INSTALL);
         if (Flags.enablePrivateSpace()) {
             shortcuts.add(UNINSTALL_APP);

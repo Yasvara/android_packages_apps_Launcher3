@@ -132,6 +132,8 @@ object ShapesProvider {
                     folderRadiusRatio = 1 / 4f,
                     shapeRadius = 8f,
                 ),
+                // Yasvara: the M3 Expressive shapes.
+                *YasShapes.iconShapes,
             )
         } else {
             arrayOf(

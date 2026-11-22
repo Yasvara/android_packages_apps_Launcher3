@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The Yasvara Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <!-- Long-press shortcuts for store updates of an app. -->
+    <string name="yas_updates_pause">Pause updates</string>
+    <string name="yas_updates_resume">Resume updates</string>
+    <string name="yas_updates_paused">Updates paused. Stores can\'t update this app.</string>
+    <string name="yas_updates_resumed">Updates resumed</string>
+    <string name="yas_updates_failed">Couldn\'t change updates for this app</string>
+</resources>

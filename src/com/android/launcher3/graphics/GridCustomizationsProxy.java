@@ -58,6 +58,7 @@ import com.android.launcher3.preview.PreviewLifecycleObserver;
 import com.android.launcher3.preview.PreviewSurfaceRenderer;
 import com.android.launcher3.shapes.IconShapeModel;
 import com.android.launcher3.shapes.ShapesProvider;
+import com.android.launcher3.yasvara.YasThemeIcons;
 import com.android.launcher3.util.ApiWrapper;
 import com.android.launcher3.util.ContentProviderProxy.ProxyProvider;
 import com.android.launcher3.util.DaggerSingletonTracker;
@@ -189,7 +190,10 @@ public class GridCustomizationsProxy implements ProxyProvider {
             case KEY_SHAPE_OPTIONS: {
                 MatrixCursor cursor = new MatrixCursor(new String[]{
                         KEY_SHAPE_KEY, KEY_SHAPE_TITLE, KEY_PATH, KEY_IS_DEFAULT});
-                final String currentShape = mPrefs.get(PREF_ICON_SHAPE);
+                // Yasvara: the shape in yasvara_theme wins, as in ThemeManager.
+                final String yasShape = YasThemeIcons.Companion.read(mContext).getIconShape();
+                final String currentShape =
+                        yasShape != null ? yasShape : mPrefs.get(PREF_ICON_SHAPE);
                 IconShapeModel[] availableShapes = ShapesProvider.INSTANCE.getIconShapes();
 
                 if (availableShapes.length == 0) {
