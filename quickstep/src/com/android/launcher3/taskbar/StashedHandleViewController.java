@@ -22,6 +22,7 @@ import static com.android.launcher3.EncryptionType.ENCRYPTED;
 import static com.android.launcher3.LauncherPrefs.nonRestorableItem;
 import static com.android.launcher3.taskbar.TaskbarManagerImpl.NAVIGATION_BAR_HINT_URI;
 import static com.android.launcher3.taskbar.Utilities.getShapedTaskbarRadius;
+import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_IME_VISIBLE;
 import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_NAV_BAR_HIDDEN;
 
 import android.animation.Animator;
@@ -30,8 +31,12 @@ import android.animation.ValueAnimator;
 import android.app.TaskInfo;
 import android.content.Context;
 import android.content.res.Resources;
+import android.database.ContentObserver;
 import android.graphics.Outline;
 import android.graphics.Rect;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
 import android.view.View;
 import android.view.ViewOutlineProvider;
 
@@ -58,6 +63,7 @@ import com.android.wm.shell.shared.handles.RegionSamplingHelper;
 
 import java.io.PrintWriter;
 import java.lang.ref.WeakReference;
+import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -73,7 +79,8 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
     public static final int ALPHA_INDEX_NUDGED = 4;
     public static final int ALPHA_INDEX_ALL_SET_TRANSITION = 5;
     public static final int ALPHA_INDEX_CUEBAR_HIDDEN = 6;
-    private static final int NUM_ALPHA_CHANNELS = 7;
+    public static final int ALPHA_INDEX_YAS_IME_HIDDEN = 7;
+    private static final int NUM_ALPHA_CHANNELS = 8;
 
     // Values for long press animations, picked to most closely match navbar spec.
     private static final float SCALE_TOUCH_ANIMATION_SHRINK = 0.85f;
@@ -92,7 +99,15 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
     private final LauncherPrefs mPrefs;
     private final StashedHandleView mStashedHandleView;
     private int mStashedHandleWidth;
-    private final int mStashedHandleHeight;
+    private int mStashedHandleHeight;
+    private int mDefaultHandleWidth;
+    private int mDefaultHandleHeight;
+    private int mStashedTaskbarHeight;
+    private float mYasBottomOffsetPx = -1f;
+    private float mYasPillThicknessPx = 0f;
+    private boolean mYasHideImeSpace = false;
+    private boolean mIsImeVisible = false;
+    private ContentObserver mYasPillObserver;
     @Nullable
     private RegionSamplingHelper mRegionSamplingHelper;
     private final MultiValueAlpha mTaskbarStashedHandleAlpha;
@@ -151,6 +166,23 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
             mStashedHandleWidth = resources
                     .getDimensionPixelSize(R.dimen.taskbar_stashed_handle_width);
         }
+        mDefaultHandleWidth = mStashedHandleWidth;
+        mDefaultHandleHeight = mStashedHandleHeight;
+        mStashedTaskbarHeight = mControllers.taskbarStashController.getStashedHeight();
+        mStashedHandleView.setYasCustomDrawEnabled(true);
+        applyYasPillGeometry(activity);
+        mYasPillObserver = new ContentObserver(new Handler(Looper.getMainLooper())) {
+            @Override
+            public void onChange(boolean selfChange) {
+                TaskbarActivityContext ctx = mActivityRef.get();
+                if (ctx != null) applyYasPillGeometry(ctx);
+            }
+        };
+        try {
+            activity.getContentResolver().registerContentObserver(
+                    Settings.Secure.getUriFor("yasvara_theme"), false, mYasPillObserver);
+        } catch (Throwable ignored) {}
+
         int taskbarBottomMargin = deviceProfile.getTaskbarProfile().getBottomMargin();
         mStashedHandleView.getLayoutParams().height =
                 SettingsCache.INSTANCE.get(activity).getValue(NAVIGATION_BAR_HINT_URI)
@@ -160,7 +192,7 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
                 activity.isPhoneGestureNavMode() ? 1 : 0);
         mTaskbarStashedHandleHintScale.updateValue(1f);
 
-        final int stashedTaskbarHeight = mControllers.taskbarStashController.getStashedHeight();
+        final int stashedTaskbarHeight = mStashedTaskbarHeight;
         mStashedHandleView.setOutlineProvider(new ViewOutlineProvider() {
             @Override
             public void getOutline(View view, Outline outline) {
@@ -169,7 +201,8 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
                     return;
                 }
                 final int stashedCenterX = view.getWidth() / 2;
-                final int stashedCenterY = view.getHeight() - stashedTaskbarHeight / 2;
+                final int stashedCenterY = computeStashedCenterY(
+                        view.getHeight(), stashedTaskbarHeight);
                 mStashedHandleBounds.set(
                         stashedCenterX - mStashedHandleWidth / 2,
                         stashedCenterY - mStashedHandleHeight / 2,
@@ -185,7 +218,8 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
 
         mStashedHandleView.addOnLayoutChangeListener((view, i, i1, i2, i3, i4, i5, i6, i7) -> {
             final int stashedCenterX = view.getWidth() / 2;
-            final int stashedCenterY = view.getHeight() - stashedTaskbarHeight / 2;
+            final int stashedCenterY = computeStashedCenterY(
+                    view.getHeight(), stashedTaskbarHeight);
 
             view.setPivotX(stashedCenterX);
             view.setPivotY(stashedCenterY);
@@ -234,7 +268,107 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
     }
 
 
+    private int computeStashedCenterY(int viewHeight, int stashedTaskbarHeight) {
+        if (mYasBottomOffsetPx >= 0f) {
+            final float thickness = mYasPillThicknessPx > 0f
+                    ? mYasPillThicknessPx
+                    : mStashedHandleHeight;
+            return Math.round(viewHeight - mYasBottomOffsetPx - thickness * 0.5f);
+        }
+        return viewHeight - stashedTaskbarHeight / 2;
+    }
+
+    private void updateYasImeHiddenAlpha() {
+        final boolean hide = mIsImeVisible && mYasHideImeSpace;
+        mTaskbarStashedHandleAlpha.get(ALPHA_INDEX_YAS_IME_HIDDEN).setValue(hide ? 0f : 1f);
+    }
+
+    private void applyYasPillGeometry(TaskbarActivityContext activity) {
+        try {
+            final String raw = Settings.Secure.getString(
+                    activity.getContentResolver(), "yasvara_theme");
+            String style = "stock";
+            float lenDp = -1f;
+            float thickDp = -1f;
+            float bottomOffsetDp = -1f;
+            float cornerRadiusDp = -1f;
+            int opacity = 100;
+            boolean hasNavbar = false;
+            boolean hideImeSpace = false;
+            if (raw != null && raw.contains("\"navbar\"")) {
+                org.json.JSONObject nav = new org.json.JSONObject(raw).optJSONObject("navbar");
+                if (nav != null) {
+                    hasNavbar = true;
+                    String rawStyle = nav.optString("style", "stock")
+                            .trim().toLowerCase(Locale.ROOT);
+                    if ("stock".equals(rawStyle) || "capsule".equals(rawStyle)
+                            || "split".equals(rawStyle) || "dot".equals(rawStyle)
+                            || "glow".equals(rawStyle) || "hairline".equals(rawStyle)) {
+                        style = rawStyle;
+                    }
+                    if (nav.has("pillLengthDp")) {
+                        double v = nav.optDouble("pillLengthDp", Double.NaN);
+                        if (!Double.isNaN(v)) {
+                            lenDp = Math.max(24f, Math.min(240f, (float) v));
+                        }
+                    }
+                    if (nav.has("pillThicknessDp")) {
+                        double v = nav.optDouble("pillThicknessDp", Double.NaN);
+                        if (!Double.isNaN(v)) {
+                            thickDp = Math.max(1.5f, Math.min(10f, (float) v));
+                        }
+                    }
+                    if (nav.has("bottomOffsetDp")) {
+                        double v = nav.optDouble("bottomOffsetDp", Double.NaN);
+                        if (!Double.isNaN(v)) {
+                            bottomOffsetDp = Math.max(2f, Math.min(20f, (float) v));
+                        }
+                    }
+                    if (nav.has("cornerRadiusDp")) {
+                        double v = nav.optDouble("cornerRadiusDp", -1.0);
+                        if (!Double.isNaN(v) && v >= 0.0) {
+                            cornerRadiusDp = Math.max(0f, Math.min(10f, (float) v));
+                        }
+                    }
+                    opacity = Math.max(0, Math.min(100, nav.optInt("pillOpacity", 85)));
+                    hideImeSpace = nav.optBoolean("hideImeSpace", false);
+                }
+            }
+            final float d = activity.getResources().getDisplayMetrics().density;
+            final float pillW = lenDp > 0f ? lenDp * d : mDefaultHandleWidth;
+            final float pillH = thickDp > 0f ? thickDp * d : mDefaultHandleHeight;
+            final float bottomOffsetPx = bottomOffsetDp >= 0f ? bottomOffsetDp * d : -1f;
+            final float cornerRadiusPx = cornerRadiusDp >= 0f ? cornerRadiusDp * d : -1f;
+            final float effectiveOpacity = hasNavbar ? (opacity / 100f) : 1f;
+
+            mStashedHandleWidth = Math.round(pillW);
+            mStashedHandleHeight = Math.round(pillH);
+            mYasBottomOffsetPx = bottomOffsetPx;
+            mYasPillThicknessPx = pillH;
+            mYasHideImeSpace = hideImeSpace;
+
+            mStashedHandleView.setYasPillConfig(
+                    style, pillW, pillH, bottomOffsetPx, cornerRadiusPx,
+                    effectiveOpacity, mStashedTaskbarHeight);
+            updateYasImeHiddenAlpha();
+            if (mStashedHandleView.getHeight() > 0) {
+                mStashedHandleView.setPivotY(
+                        computeStashedCenterY(
+                                mStashedHandleView.getHeight(), mStashedTaskbarHeight));
+            }
+            mStashedHandleView.invalidateOutline();
+            mStashedHandleView.invalidate();
+        } catch (Throwable ignored) {}
+    }
+
     public void onDestroy() {
+        TaskbarActivityContext ctx = mActivityRef.get();
+        if (mYasPillObserver != null && ctx != null) {
+            try {
+                ctx.getContentResolver().unregisterContentObserver(mYasPillObserver);
+            } catch (Throwable ignored) {}
+            mYasPillObserver = null;
+        }
         if (mRegionSamplingHelper != null) {
             mRegionSamplingHelper.stopAndDestroy();
         }
@@ -369,6 +503,8 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
 
     public void updateStateForSysuiFlags(@SystemUiStateFlags long systemUiStateFlags) {
         mTaskbarHidden = (systemUiStateFlags & SYSUI_STATE_NAV_BAR_HIDDEN) != 0;
+        mIsImeVisible = (systemUiStateFlags & SYSUI_STATE_IME_VISIBLE) != 0;
+        updateYasImeHiddenAlpha();
         updateRegionSamplingWindowVisibility();
     }
 

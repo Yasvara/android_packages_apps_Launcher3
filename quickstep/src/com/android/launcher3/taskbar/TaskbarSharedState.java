@@ -120,15 +120,24 @@ public class TaskbarSharedState {
     // Taskbar System Action
     public PendingIntent taskbarSystemActionPendingIntent;
 
-    public final InsetsFrameProvider[] insetsFrameProviders = new InsetsFrameProvider[] {
-            new InsetsFrameProvider(mInsetsOwner, 0, navigationBars()),
-            new InsetsFrameProvider(mInsetsOwner, 0, tappableElement()),
-            new InsetsFrameProvider(mInsetsOwner, 0, mandatorySystemGestures()),
-            new InsetsFrameProvider(mInsetsOwner, INDEX_LEFT, systemGestures())
-                    .setSource(SOURCE_DISPLAY),
-            new InsetsFrameProvider(mInsetsOwner, INDEX_RIGHT, systemGestures())
-                    .setSource(SOURCE_DISPLAY)
-    };
+    public final InsetsFrameProvider[] insetsFrameProviders = createInsetsFrameProviders();
+
+    /**
+     * Allocates fresh {@link InsetsFrameProvider} instances bound to the stable
+     * {@link #mInsetsOwner} so {@link android.view.WindowManager.LayoutParams#copyFrom} detects
+     * live provider/override updates instead of comparing identical object references.
+     */
+    public InsetsFrameProvider[] createInsetsFrameProviders() {
+        return new InsetsFrameProvider[] {
+                new InsetsFrameProvider(mInsetsOwner, 0, navigationBars()),
+                new InsetsFrameProvider(mInsetsOwner, 0, tappableElement()),
+                new InsetsFrameProvider(mInsetsOwner, 0, mandatorySystemGestures()),
+                new InsetsFrameProvider(mInsetsOwner, INDEX_LEFT, systemGestures())
+                        .setSource(SOURCE_DISPLAY),
+                new InsetsFrameProvider(mInsetsOwner, INDEX_RIGHT, systemGestures())
+                        .setSource(SOURCE_DISPLAY)
+        };
+    }
 
     // Allows us to shift translation logic when doing taskbar pinning animation.
     public boolean startTaskbarVariantIsTransient = true;

@@ -15,6 +15,7 @@
  */
 package com.android.launcher3.taskbar
 
+import android.database.ContentObserver
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Insets
@@ -23,6 +24,7 @@ import android.graphics.Rect
 import android.graphics.Region
 import android.os.Binder
 import android.os.IBinder
+import android.provider.Settings
 import android.view.DisplayInfo
 import android.view.Gravity
 import android.view.InsetsFrameProvider
@@ -42,6 +44,7 @@ import android.view.WindowInsets.Type.navigationBars
 import android.view.WindowInsets.Type.systemGestures
 import android.view.WindowInsets.Type.tappableElement
 import android.view.WindowManager
+import android.view.WindowManager.LayoutParams.TYPE_INPUT_METHOD
 import android.view.WindowManager.LayoutParams.TYPE_VOICE_INTERACTION
 import androidx.annotation.VisibleForTesting
 import androidx.core.graphics.toRegion
@@ -97,6 +100,27 @@ class TaskbarInsetsController(val context: TaskbarActivityContext) : LoggableTas
         )
     @VisibleForTesting val debugTouchableRegion = DebugTouchableRegion()
 
+    private val yasThemeObserver =
+        object : ContentObserver(context.mainThreadHandler) {
+            override fun onChange(selfChange: Boolean) {
+                val newHideImeSpace = readYasHideImeSpace()
+                if (newHideImeSpace != yasHideImeSpace) {
+                    yasHideImeSpace = newHideImeSpace
+                    onTaskbarOrBubblebarWindowHeightOrInsetsChanged()
+                }
+            }
+        }
+    private var yasHideImeSpace: Boolean = false
+
+    private fun readYasHideImeSpace(): Boolean =
+        try {
+            val raw = Settings.Secure.getString(context.contentResolver, "yasvara_theme")
+            if (raw.isNullOrBlank() || !raw.contains("\"hideImeSpace\"")) false
+            else org.json.JSONObject(raw).optJSONObject("navbar")?.optBoolean("hideImeSpace", false) == true
+        } catch (_: Throwable) {
+            false
+        }
+
     // Initialized in init.
     private lateinit var controllers: TaskbarControllers
     private lateinit var windowLayoutParams: WindowManager.LayoutParams
@@ -104,15 +128,24 @@ class TaskbarInsetsController(val context: TaskbarActivityContext) : LoggableTas
     fun init(controllers: TaskbarControllers) {
         this.controllers = controllers
         windowLayoutParams = context.windowLayoutParams
+        yasHideImeSpace = readYasHideImeSpace()
         onTaskbarOrBubblebarWindowHeightOrInsetsChanged()
 
         context.addOnDeviceProfileChangeListener(deviceProfileChangeListener)
         gestureNavSettingsObserver.registerForCallingUser()
+        runCatching {
+            context.contentResolver.registerContentObserver(
+                Settings.Secure.getUriFor("yasvara_theme"),
+                false,
+                yasThemeObserver,
+            )
+        }
     }
 
     fun onDestroy() {
         context.removeOnDeviceProfileChangeListener(deviceProfileChangeListener)
         gestureNavSettingsObserver.unregister()
+        runCatching { context.contentResolver.unregisterContentObserver(yasThemeObserver) }
     }
 
     fun onTaskbarOrBubblebarWindowHeightOrInsetsChanged() =
@@ -131,7 +164,7 @@ class TaskbarInsetsController(val context: TaskbarActivityContext) : LoggableTas
             windowLayoutParams.providedInsets =
                 if (controllers.sharedState != null) {
                     getProvidedInsets(
-                        controllers.sharedState!!.insetsFrameProviders,
+                        controllers.sharedState!!.createInsetsFrameProviders(),
                         insetsRoundedCornerFlag,
                     )
                 } else {
@@ -250,27 +283,60 @@ class TaskbarInsetsController(val context: TaskbarActivityContext) : LoggableTas
         val contentHeight = controllers.taskbarStashController.contentHeightToReportToApps
         val tappableHeight = controllers.taskbarStashController.tappableHeightToReportToApps
         val res = context.resources
+        val hideIme = context.isGestureNav && yasHideImeSpace
         if (provider.type == navigationBars()) {
-            provider.insetsSize = getInsetsForGravityWithCutout(contentHeight, gravity, endRotation)
-        } else if (provider.type == mandatorySystemGestures()) {
-            if (context.isThreeButtonNav) {
-                provider.insetsSize =
-                    getInsetsForGravityWithCutout(contentHeight, gravity, endRotation)
-            } else {
-                val gestureHeight =
-                    ResourceUtils.getNavbarSize(
-                        ResourceUtils.NAVBAR_BOTTOM_GESTURE_SIZE,
-                        context.resources,
+            val navInsets = getInsetsForGravityWithCutout(contentHeight, gravity, endRotation)
+            provider.insetsSize = navInsets
+            // WMS forbids adding/removing InsetsSizeOverride entries after window creation;
+            // keep TYPE_INPUT_METHOD always present and swap only its Insets value live.
+            provider.insetsSizeOverrides =
+                arrayOf(
+                    InsetsFrameProvider.InsetsSizeOverride(
+                        TYPE_INPUT_METHOD,
+                        if (hideIme) Insets.NONE else navInsets,
                     )
-                val isPinnedTaskbar =
-                    context.deviceProfile.deviceProperties.taskbarConfiguration.isTaskbarPresent &&
-                        !context.isTransientTaskbar
-                val mandatoryGestureHeight = if (isPinnedTaskbar) contentHeight else gestureHeight
-                provider.insetsSize =
+                )
+        } else if (provider.type == mandatorySystemGestures()) {
+            val mandatoryInsets =
+                if (context.isThreeButtonNav) {
+                    getInsetsForGravityWithCutout(contentHeight, gravity, endRotation)
+                } else {
+                    val gestureHeight =
+                        ResourceUtils.getNavbarSize(
+                            ResourceUtils.NAVBAR_BOTTOM_GESTURE_SIZE,
+                            context.resources,
+                        )
+                    val isPinnedTaskbar =
+                        context.deviceProfile.deviceProperties.taskbarConfiguration.isTaskbarPresent &&
+                            !context.isTransientTaskbar
+                    val mandatoryGestureHeight = if (isPinnedTaskbar) contentHeight else gestureHeight
                     getInsetsForGravityWithCutout(mandatoryGestureHeight, gravity, endRotation)
-            }
+                }
+            provider.insetsSize = mandatoryInsets
+            provider.insetsSizeOverrides =
+                arrayOf(
+                    InsetsFrameProvider.InsetsSizeOverride(
+                        TYPE_INPUT_METHOD,
+                        if (hideIme) Insets.NONE else mandatoryInsets,
+                    )
+                )
         } else if (provider.type == tappableElement()) {
-            provider.insetsSize = getInsetsForGravity(tappableHeight, gravity)
+            val tappableInsets = getInsetsForGravity(tappableHeight, gravity)
+            provider.insetsSize = tappableInsets
+            // Use 0 tappableElement insets for the VoiceInteractionWindow when gesture nav is enabled.
+            val visInsetsSizeForTappableElement =
+                if (context.isGestureNav) getInsetsForGravity(0, gravity) else tappableInsets
+            provider.insetsSizeOverrides =
+                arrayOf(
+                    InsetsFrameProvider.InsetsSizeOverride(
+                        TYPE_VOICE_INTERACTION,
+                        visInsetsSizeForTappableElement,
+                    ),
+                    InsetsFrameProvider.InsetsSizeOverride(
+                        TYPE_INPUT_METHOD,
+                        if (hideIme) Insets.NONE else tappableInsets,
+                    ),
+                )
         } else if (provider.type == systemGestures() && provider.index == INDEX_LEFT) {
             val leftIndexInset =
                 if (context.isThreeButtonNav) 0
@@ -281,21 +347,6 @@ class TaskbarInsetsController(val context: TaskbarActivityContext) : LoggableTas
                 if (context.isThreeButtonNav) 0
                 else gestureNavSettingsObserver.getRightSensitivityForCallingUser(res)
             provider.insetsSize = Insets.of(0, 0, rightIndexInset, 0)
-        }
-
-        // Use 0 tappableElement insets for the VoiceInteractionWindow when gesture nav is enabled.
-        val visInsetsSizeForTappableElement =
-            if (context.isGestureNav) getInsetsForGravity(0, gravity)
-            else getInsetsForGravity(tappableHeight, gravity)
-        val insetsSizeOverrideForTappableElement =
-            arrayOf(
-                InsetsFrameProvider.InsetsSizeOverride(
-                    TYPE_VOICE_INTERACTION,
-                    visInsetsSizeForTappableElement,
-                )
-            )
-        if (provider.type == tappableElement()) {
-            provider.insetsSizeOverrides = insetsSizeOverrideForTappableElement
         }
     }
 
