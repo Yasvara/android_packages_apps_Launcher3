@@ -22,6 +22,7 @@ import static com.android.launcher3.EncryptionType.ENCRYPTED;
 import static com.android.launcher3.LauncherPrefs.nonRestorableItem;
 import static com.android.launcher3.taskbar.TaskbarManagerImpl.NAVIGATION_BAR_HINT_URI;
 import static com.android.launcher3.taskbar.Utilities.getShapedTaskbarRadius;
+import static com.android.launcher3.util.Executors.getTaskbarUiThread;
 import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_IME_VISIBLE;
 import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_NAV_BAR_HIDDEN;
 
@@ -74,13 +75,12 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
 
     public static final int ALPHA_INDEX_STASHED = 0;
     public static final int ALPHA_INDEX_HOME_DISABLED = 1;
-    public static final int ALPHA_INDEX_ASSISTANT_INVOKED = 2;
-    public static final int ALPHA_INDEX_HIDDEN_WHILE_DREAMING = 3;
-    public static final int ALPHA_INDEX_NUDGED = 4;
-    public static final int ALPHA_INDEX_ALL_SET_TRANSITION = 5;
-    public static final int ALPHA_INDEX_CUEBAR_HIDDEN = 6;
-    public static final int ALPHA_INDEX_YAS_IME_HIDDEN = 7;
-    private static final int NUM_ALPHA_CHANNELS = 8;
+    public static final int ALPHA_INDEX_HIDDEN_WHILE_DREAMING = 2;
+    public static final int ALPHA_INDEX_NUDGED = 3;
+    public static final int ALPHA_INDEX_ALL_SET_TRANSITION = 4;
+    public static final int ALPHA_INDEX_CUEBAR_HIDDEN = 5;
+    public static final int ALPHA_INDEX_YAS_IME_HIDDEN = 6;
+    private static final int NUM_ALPHA_CHANNELS = 7;
 
     // Values for long press animations, picked to most closely match navbar spec.
     private static final float SCALE_TOUCH_ANIMATION_SHRINK = 0.85f;
@@ -234,7 +234,7 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
             mTaskStackChangeListener = new TaskStackChangeListener() {
                 @Override
                 public void onTaskStackChanged() {
-                    updateHandleColorOnConnectedDisplay();
+                    getTaskbarUiThread().execute(() -> updateHandleColorOnConnectedDisplay());
                 }
             };
             TaskStackChangeListeners.getInstance().registerTaskStackListener(
