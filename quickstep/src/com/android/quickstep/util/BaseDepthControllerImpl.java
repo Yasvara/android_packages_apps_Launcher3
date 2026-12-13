@@ -259,11 +259,18 @@ public class BaseDepthControllerImpl<
         int previousBlur = mCurrentBlur;
         int newBlur = shouldBlur() ? (int) (blurAmount * mMaxBlurRadius) : 0;
         int delta = Math.abs(newBlur - previousBlur);
-        if (skipSimilarBlur && delta < Utilities.dpToPx(1) && newBlur != 0 && previousBlur != 0
-                && blurAmount != 1f) {
+        boolean wantsEarlyWakeUp = blurAmount > 0 && blurAmount < 1;
+        if (skipSimilarBlur && newBlur != 0 && previousBlur != 0
+                && (delta == 0 ? wantsEarlyWakeUp == mInEarlyWakeUp
+                        : (delta < Utilities.dpToPx(1) && blurAmount != 1f))) {
             if (DEBUG) {
                 Log.v(TAG, "Skipping small blur delta. newBlur: " + newBlur + " previousBlur: "
                         + previousBlur + " delta: " + delta + " surface: " + blurSurface);
+            }
+            if (delta == 0 && blurAmount == 1f) {
+                // State transitions that stay at depth >= 0.3f (e.g. ALL_APPS <-> OVERVIEW)
+                // still need workspace RenderEffect updates even when surface blur is unchanged.
+                onDepthAndBlurApplied();
             }
             return;
         }
@@ -280,7 +287,6 @@ public class BaseDepthControllerImpl<
                 .setOpaque(isSurfaceOpaque);
         // Set early wake-up flags when we know we're executing an expensive operation, this way
         // SurfaceFlinger will adjust its internal offsets to avoid jank.
-        boolean wantsEarlyWakeUp = blurAmount > 0 && blurAmount < 1;
         if (wantsEarlyWakeUp && !mInEarlyWakeUp) {
             setEarlyWakeup(surfaceTransaction.getTransaction(), true);
         } else if (!wantsEarlyWakeUp && mInEarlyWakeUp) {
