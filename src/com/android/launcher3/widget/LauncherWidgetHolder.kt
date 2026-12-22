@@ -180,6 +180,7 @@ constructor(
     fun deleteAppWidgetId(appWidgetId: Int) {
         widgetHost.deleteAppWidgetId(appWidgetId)
         views.remove(appWidgetId)
+        pendingUpdateMap.remove(appWidgetId)
     }
 
     /** Called when the launcher is destroyed */
@@ -188,6 +189,9 @@ constructor(
         Executors.MAIN_EXECUTOR.execute {
             clearViews()
             widgetHost.holders.remove(this)
+            if (widgetHost.holders.isEmpty()) {
+                widgetHolderExecutor.execute { widgetHost.stopListening() }
+            }
         }
     }
 
@@ -399,6 +403,7 @@ constructor(
     /** Clears all the views from the host */
     open fun clearViews() {
         views.clear()
+        pendingUpdateMap.clear()
         widgetHost.clearUpdateHandler(updateHandler)
     }
 

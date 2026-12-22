@@ -93,29 +93,36 @@ public class SurfaceTransactionApplier extends SurfaceReleaseCheck {
      */
     public void scheduleApply(SurfaceTransaction params) {
         if (!mInitialized) {
-            params.getTransaction().apply();
-            return;
-        }
-        View view = mTargetViewRootImpl.getView();
-        if (view == null) {
+            try (Transaction t = params.getTransaction()) {
+                t.apply();
+            }
             return;
         }
         Transaction t = params.getTransaction();
+        View view = mTargetViewRootImpl.getView();
+        if (view == null) {
+            t.close();
+            return;
+        }
 
         mLastSequenceNumber++;
         final int toApplySeqNo = mLastSequenceNumber;
         setCanRelease(false);
         mTargetViewRootImpl.registerRtFrameCallback(frame -> {
-            if (mBarrierSurfaceControl == null || !mBarrierSurfaceControl.isValid()) {
-                // Won't sync with anything, but we still need to apply the transaction
-                t.apply();
+            try {
+                if (mBarrierSurfaceControl == null || !mBarrierSurfaceControl.isValid()) {
+                    // Won't sync with anything, but we still need to apply the transaction
+                    t.apply();
+                    Message.obtain(mApplyHandler, MSG_UPDATE_SEQUENCE_NUMBER, toApplySeqNo, 0)
+                            .sendToTarget();
+                    return;
+                }
+                mTargetViewRootImpl.mergeWithNextTransaction(t, frame);
                 Message.obtain(mApplyHandler, MSG_UPDATE_SEQUENCE_NUMBER, toApplySeqNo, 0)
                         .sendToTarget();
-                return;
+            } finally {
+                t.close();
             }
-            mTargetViewRootImpl.mergeWithNextTransaction(t, frame);
-            Message.obtain(mApplyHandler, MSG_UPDATE_SEQUENCE_NUMBER, toApplySeqNo, 0)
-                    .sendToTarget();
         });
 
         // Make sure a frame gets scheduled.

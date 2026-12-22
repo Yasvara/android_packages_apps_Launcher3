@@ -413,6 +413,7 @@ public class LauncherBackAnimationController {
         if (mScrimLayer.isValid()) {
             mTransaction.remove(mScrimLayer);
             applyTransaction();
+            mScrimLayer.release();
         }
         mScrimLayer = null;
     }

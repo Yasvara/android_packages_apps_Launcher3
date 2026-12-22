@@ -65,8 +65,12 @@ class OrientationTouchTransformer {
     private final RectF mAssistantRightRegion = new RectF();
     private final RectF mOneHandedModeRegion = new RectF();
     private CachedDisplayInfo mCachedDisplayInfo = new CachedDisplayInfo();
+    private static final float YAS_IME_GUARD_GESTURAL_HEIGHT_DP = 13f;
+    private static final float YAS_FULLSCREEN_NAV_GESTURAL_HEIGHT_DP = 13f;
     private int mNavBarGesturalHeight;
     private final int mNavBarLargerGesturalHeight;
+    private boolean mYasImeGestureGuardActive;
+    private boolean mYasFullscreenNavGuardActive;
     private boolean mEnableMultipleRegions;
     private Resources mResources;
     private OrientationRectF mLastRectTouched;
@@ -149,6 +153,33 @@ class OrientationTouchTransformer {
         }
         mNavBarGesturalHeight = newGesturalHeight;
         refreshTouchRegion(info, newRes, "setGesturalHeight");
+    }
+
+    /**
+     * Narrows the bottom swipe-up touch region when the IME sits flush against the bottom
+     * edge (hideImeSpace enabled), preventing accidental swipe-up gestures while typing.
+     */
+    void setYasImeGestureGuardActive(boolean active, LauncherDisplayInfo info,
+            Resources newRes) {
+        if (mYasImeGestureGuardActive == active) {
+            return;
+        }
+        mYasImeGestureGuardActive = active;
+        refreshTouchRegion(info, newRes, "setYasImeGestureGuardActive");
+    }
+
+    /**
+     * Narrows the bottom swipe-up touch region when the gesture pill is hidden
+     * (navigation_bar_hint == 0), so app bottom navigation bars sitting flush
+     * against the bottom edge are not accidentally hijacked by home/quickswitch.
+     */
+    void setYasFullscreenNavGuardActive(boolean active, LauncherDisplayInfo info,
+            Resources newRes) {
+        if (mYasFullscreenNavGuardActive == active) {
+            return;
+        }
+        mYasFullscreenNavGuardActive = active;
+        refreshTouchRegion(info, newRes, "setYasFullscreenNavGuardActive");
     }
 
     /**
@@ -258,6 +289,18 @@ class OrientationTouchTransformer {
         Point size = display.currentSize;
         int rotation = display.rotation;
         int touchHeight = mNavBarGesturalHeight;
+        if (mMode == NavigationMode.NO_BUTTON) {
+            if (mYasImeGestureGuardActive) {
+                int imeGuardHeight = Math.round(
+                        YAS_IME_GUARD_GESTURAL_HEIGHT_DP * mResources.getDisplayMetrics().density);
+                touchHeight = Math.min(touchHeight, Math.max(1, imeGuardHeight));
+            }
+            if (mYasFullscreenNavGuardActive) {
+                int fsGuardHeight = Math.round(
+                        YAS_FULLSCREEN_NAV_GESTURAL_HEIGHT_DP * mResources.getDisplayMetrics().density);
+                touchHeight = Math.min(touchHeight, Math.max(1, fsGuardHeight));
+            }
+        }
         OrientationRectF orientationRectF = new OrientationRectF(0, 0, size.x, size.y, rotation);
         if (mMode == NavigationMode.NO_BUTTON
                 || (mMode == NavigationMode.THREE_BUTTONS && Flags.threeButtonCornerSwipe())) {
@@ -291,7 +334,9 @@ class OrientationTouchTransformer {
     private void updateAssistantRegions(OrientationRectF orientationRectF) {
         int navbarHeight = getNavbarSize(ResourceUtils.NAVBAR_BOTTOM_GESTURE_SIZE);
         int assistantWidth = mResources.getDimensionPixelSize(R.dimen.gestures_assistant_width);
-        float assistantHeight = Math.max(navbarHeight, mContractInfo.getWindowCornerRadius());
+        float assistantHeight = (mYasImeGestureGuardActive || mYasFullscreenNavGuardActive)
+                ? Math.min(navbarHeight, orientationRectF.height())
+                : Math.max(navbarHeight, mContractInfo.getWindowCornerRadius());
         mAssistantLeftRegion.bottom = mAssistantRightRegion.bottom = orientationRectF.bottom;
         mAssistantLeftRegion.top = mAssistantRightRegion.top =
                 orientationRectF.bottom - assistantHeight;
@@ -437,6 +482,7 @@ class OrientationTouchTransformer {
         pw.println(regions);
         pw.println("  mNavBarGesturalHeight=" + mNavBarGesturalHeight);
         pw.println("  mNavBarLargerGesturalHeight=" + mNavBarLargerGesturalHeight);
+        pw.println("  mYasImeGestureGuardActive=" + mYasImeGestureGuardActive);
         pw.println("  mAssistantLeftRegion=" + mAssistantLeftRegion);
         pw.println("  mAssistantRightRegion=" + mAssistantRightRegion);
         pw.println("  mOneHandedModeRegion=" + mOneHandedModeRegion);

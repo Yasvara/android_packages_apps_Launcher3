@@ -248,6 +248,7 @@ open class PopupContainer<T : ActivityContext>(
     @CallSuper
     override fun closeComplete() {
         super.closeComplete()
+        mActivityContext.activityComponent.getBlurBackgroundHelper().menuCloseComplete()
         popupContainer.removeView(animationProxyView)
         mActivityContext?.dragController?.removeDragSessionListener(this)
         val openPopup = getOpen(mActivityContext)

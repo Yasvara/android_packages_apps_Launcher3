@@ -20,8 +20,8 @@
             launcher:dimensionType="height"
             launcher:maxAvailableSize="9999dp">
             <startPadding launcher:ofAvailableSpace="0.01" />
-            <endPadding launcher:ofAvailableSpace="0.055" />
-            <gutter launcher:ofAvailableSpace="0.02" />
+            <endPadding launcher:ofAvailableSpace="0.025" />
+            <gutter launcher:ofAvailableSpace="0.01" />
             <cellSize launcher:ofRemainderSpace="1" />
         </workspaceSpec>
         <workspaceSpec

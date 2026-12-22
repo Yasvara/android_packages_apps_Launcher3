@@ -85,6 +85,9 @@ public class FloatingTaskThumbnailView extends View {
         if (bitmap != null) {
             mBitmapShader = new BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
             mPaint.setShader(mBitmapShader);
+        } else {
+            mBitmapShader = null;
+            mPaint.setShader(null);
         }
     }
 

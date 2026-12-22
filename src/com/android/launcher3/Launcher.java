@@ -173,6 +173,7 @@ import com.android.launcher3.dragndrop.LauncherDragController;
 import com.android.launcher3.dragndrop.ResizeParams;
 import com.android.launcher3.folder.Folder;
 import com.android.launcher3.folder.FolderIcon;
+import com.android.launcher3.icons.LauncherIcons;
 import com.android.launcher3.keyboard.ViewGroupFocusHelper;
 import com.android.launcher3.lineage.LineageUtils;
 import com.android.launcher3.logger.LauncherAtom;
@@ -2063,8 +2064,13 @@ public class Launcher extends StatefulActivity<LauncherState>
             // 3MB of memory for caching which isn't necessary.
             SQLiteDatabase.releaseMemory();
 
+            getActivityComponent().getBlurBackgroundHelper().menuCloseComplete();
+
             // This clears all widget bitmaps from the widget tray
             // TODO(hyunyoungs)
+        }
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
+            LauncherIcons.clearPool(this);
         }
     }
 

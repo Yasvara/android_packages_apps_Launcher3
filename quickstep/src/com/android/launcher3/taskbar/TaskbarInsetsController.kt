@@ -345,11 +345,20 @@ class TaskbarInsetsController(val context: TaskbarActivityContext) : LoggableTas
                 if (context.isThreeButtonNav) {
                     getInsetsForGravityWithCutout(contentHeight, gravity, endRotation)
                 } else {
-                    val gestureHeight =
+                    val rawGestureHeight =
                         ResourceUtils.getNavbarSize(
                             ResourceUtils.NAVBAR_BOTTOM_GESTURE_SIZE,
                             context.resources,
                         )
+                    val gestureHeight =
+                        if (!context.isNavbarHintEnabled) {
+                            val fsHeight =
+                                Math.round(13f * context.resources.displayMetrics.density)
+                                    .coerceAtLeast(1)
+                            minOf(rawGestureHeight, fsHeight)
+                        } else {
+                            rawGestureHeight
+                        }
                     val isPinnedTaskbar =
                         context.deviceProfile.deviceProperties.taskbarConfiguration.isTaskbarPresent &&
                             !context.shouldAllowTaskbarToAutoStash()

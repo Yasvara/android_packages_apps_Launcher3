@@ -326,7 +326,7 @@ public final class TaskbarOverlayController
         Optional.ofNullable(mOverlayContext).ifPresent(c -> {
             c.onDestroy();
             WindowManager wm = c.getSystemService(WindowManager.class);
-            if (wm != null) {
+            if (wm != null && mOverlayContext.getDragLayer().getParent() != null) {
                 wm.removeViewImmediate(mOverlayContext.getDragLayer());
             }
         });

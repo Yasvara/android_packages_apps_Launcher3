@@ -375,15 +375,23 @@ public class WallpaperScreenshotClipView extends FrameLayout {
         captureBounds.set(0, 0, mWindowWidth, mWindowHeight);
         mCaptureTask = new CancellableTask<>(
                 () -> {
-                    transaction.apply(true);
+                    try (SurfaceControl.Transaction tx = transaction) {
+                        tx.apply(true);
+                    }
                     return ScreenCaptureInternal.captureLayers(rootControl, captureBounds, 1);
                 },
                 MAIN_EXECUTOR,
                 (ScreenCaptureInternal.ScreenshotHardwareBuffer buffer) -> {
                     window.setBackgroundBlurRadius(wallpaperBlurRadius);
                     if (buffer != null) {
-                        mWallpaperView.setImageBitmap(buffer.asBitmap());
-                        mHasValidScreenshot = true;
+                        try {
+                            mWallpaperView.setImageBitmap(buffer.asBitmap());
+                            mHasValidScreenshot = true;
+                        } finally {
+                            if (buffer.getHardwareBuffer() != null) {
+                                buffer.getHardwareBuffer().close();
+                            }
+                        }
                     }
                     Log.d(TAG, "capture callback: mHasValidScreenshot=" + mHasValidScreenshot);
                 },

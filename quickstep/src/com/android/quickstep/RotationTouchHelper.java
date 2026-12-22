@@ -311,6 +311,22 @@ public class RotationTouchHelper {
         }
     }
 
+    void setYasImeGestureGuardActive(boolean active) {
+        LauncherDisplayInfo displayInfo = mDisplayController.getInfoForDisplay(mDisplayId);
+        if (displayInfo != null) {
+            mOrientationTouchTransformer.setYasImeGestureGuardActive(
+                    active, displayInfo, mWindowContext.getResources());
+        }
+    }
+
+    void setYasFullscreenNavGuardActive(boolean active) {
+        LauncherDisplayInfo displayInfo = mDisplayController.getInfoForDisplay(mDisplayId);
+        if (displayInfo != null) {
+            mOrientationTouchTransformer.setYasFullscreenNavGuardActive(
+                    active, displayInfo, mWindowContext.getResources());
+        }
+    }
+
     /**
      * *May* apply a transform on the motion event if it lies in the nav bar region for another
      * orientation that is currently being tracked as a part of quickstep

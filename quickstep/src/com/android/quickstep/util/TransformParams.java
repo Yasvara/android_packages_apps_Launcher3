@@ -241,7 +241,9 @@ public class TransformParams {
         if (mSyncTransactionApplier != null) {
             mSyncTransactionApplier.scheduleApply(builder);
         } else {
-            builder.getTransaction().apply();
+            try (SurfaceControl.Transaction t = builder.getTransaction()) {
+                t.apply();
+            }
         }
     }
 

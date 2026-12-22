@@ -644,6 +644,8 @@ public final class TaskViewUtils {
                 for (SurfaceControl leash: closingTargets) {
                     t.hide(leash);
                 }
+                t.apply();
+                t.close();
                 finishCallback.run();
             }
         });

@@ -89,19 +89,29 @@ object ViewEx {
                                 }
 
                                 latch.await(VIEW_SNAPSHOT_CAPTURE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-                                if (
-                                    renderResult?.status ==
-                                        HardwareBufferRenderer.RenderResult.SUCCESS
-                                ) {
-                                    val bitmap =
-                                        Bitmap.wrapHardwareBuffer(
+                                try {
+                                    if (
+                                        renderResult?.status ==
+                                            HardwareBufferRenderer.RenderResult.SUCCESS
+                                    ) {
+                                        val hwBitmap =
+                                            Bitmap.wrapHardwareBuffer(
                                                 buffer,
                                                 ColorSpace.get(ColorSpace.Named.SRGB),
                                             )
-                                            ?.copy(Bitmap.Config.ARGB_8888, false)
-                                    if (bitmap != null) {
-                                        return bitmap.toDrawable(resources)
+                                        val bitmap =
+                                            try {
+                                                hwBitmap?.copy(Bitmap.Config.ARGB_8888, false)
+                                            } finally {
+                                                hwBitmap?.recycle()
+                                            }
+                                        if (bitmap != null) {
+                                            return bitmap.toDrawable(resources)
+                                        }
                                     }
+                                } finally {
+                                    renderResult?.fence?.close()
+                                    renderNode.discardDisplayList()
                                 }
                             }
                         }

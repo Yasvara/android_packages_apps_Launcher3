@@ -97,7 +97,9 @@ public class DepthController<
             }
 
             @Override
-            public void onViewDetachedFromWindow(View view) { }
+            public void onViewDetachedFromWindow(View view) {
+                mContainer.getScrimView().removeOpaquenessListener(mOpaquenessListener);
+            }
         };
         rootView.addOnAttachStateChangeListener(mOnAttachListener);
         if (rootView.isAttachedToWindow()) {

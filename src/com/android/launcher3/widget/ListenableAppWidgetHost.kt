@@ -161,6 +161,9 @@ class ListenableAppWidgetHost(private val ctx: Context, hostId: Int) : AppWidget
 
         fun removeUpdateHandler(holder: UpdateHandler) = executor.execute {
             listeningHolders.remove(holder)
+            if (listeningHolders.isEmpty()) {
+                remoteViews = null
+            }
         }
 
         @AnyThread

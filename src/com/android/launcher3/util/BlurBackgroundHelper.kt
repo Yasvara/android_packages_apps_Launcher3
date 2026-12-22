@@ -64,6 +64,8 @@ open class BlurBackgroundHelper @Inject constructor() {
 
     open fun folderCloseComplete() {}
 
+    open fun menuCloseComplete() {}
+
     open fun isBlurEnabled() = false
 
     companion object {

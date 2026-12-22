@@ -152,6 +152,15 @@ public class LauncherAppWidgetProviderInfo extends AppWidgetProviderInfo impleme
         maxSpanX = Math.max(maxSpanX, minSpanX);
         maxSpanY = Math.max(maxSpanY, minSpanY);
 
+        // Ensure legacy maxResizeWidth/Height does not clamp maxSpan below an explicitly
+        // declared Android 12+ targetCellWidth/Height within the grid bounds.
+        if (targetCellWidth > 0 && targetCellWidth <= idp.numColumns) {
+            maxSpanX = Math.max(maxSpanX, targetCellWidth);
+        }
+        if (targetCellHeight > 0 && targetCellHeight <= idp.numRows) {
+            maxSpanY = Math.max(maxSpanY, targetCellHeight);
+        }
+
         // Use targetCellWidth/Height if it is within the min/max ranges.
         // Otherwise, use the span of minWidth/Height.
         if (targetCellWidth >= minSpanX && targetCellWidth <= maxSpanX

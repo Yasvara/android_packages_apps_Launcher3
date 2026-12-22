@@ -72,6 +72,12 @@ constructor(
     }
 
     @VisibleForTesting val snapshotRendererForMenu = SnapshotRenderer("menu", activityContext)
+    private val folderBlurEffect: RenderEffect by lazy {
+        RenderEffect.createBlurEffect(folderBlurRadius, folderBlurRadius, Shader.TileMode.CLAMP)
+    }
+    private val popupBlurEffect: RenderEffect by lazy {
+        RenderEffect.createBlurEffect(popupBlurRadius, popupBlurRadius, Shader.TileMode.CLAMP)
+    }
 
     override fun createBlurDrawable(
         view: View,
@@ -122,6 +128,7 @@ constructor(
         if (!isBlurEnabled() || !enableBlurForComposeMenus()) {
             return
         }
+        menuCloseComplete()
 
         val openedFolder = Folder.getOpen(activityContext)
         val openedMenu = PopupContainer.getOpen(activityContext)
@@ -206,9 +213,7 @@ constructor(
         renderNode.setOutline(snapshotRendererForFolder.outline)
         renderNode.setClipToOutline(true)
 
-        renderNode.setRenderEffect(
-            RenderEffect.createBlurEffect(folderBlurRadius, folderBlurRadius, Shader.TileMode.CLAMP)
-        )
+        renderNode.setRenderEffect(folderBlurEffect)
         canvas.drawRenderNode(renderNode)
     }
 
@@ -225,9 +230,7 @@ constructor(
         renderNode.setOutline(snapshotRendererForMenu.outline)
         renderNode.setClipToOutline(true)
 
-        renderNode.setRenderEffect(
-            RenderEffect.createBlurEffect(popupBlurRadius, popupBlurRadius, Shader.TileMode.CLAMP)
-        )
+        renderNode.setRenderEffect(popupBlurEffect)
         canvas.drawRenderNode(renderNode)
     }
 
@@ -246,10 +249,12 @@ constructor(
     }
 
     override fun folderCloseComplete() {
-        if (snapshotRendererForFolder.workspaceBlurRenderNode.hasDisplayList()) {
-            snapshotRendererForFolder.workspaceBlurRenderNode.discardDisplayList()
-        }
+        snapshotRendererForFolder.clear()
         folderBlurDrawable?.setVisible(false, false)
+    }
+
+    override fun menuCloseComplete() {
+        snapshotRendererForMenu.clear()
     }
 
     override fun isBlurEnabled(): Boolean {
@@ -264,6 +269,14 @@ constructor(
         val workspaceBlurRenderNode = RenderNode(name)
         val outline = Outline()
         private val workspaceSnapshot = Picture()
+
+        fun clear() {
+            if (workspaceBlurRenderNode.hasDisplayList()) {
+                workspaceBlurRenderNode.discardDisplayList()
+            }
+            workspaceSnapshot.beginRecording(0, 0)
+            workspaceSnapshot.endRecording()
+        }
 
         fun takeSnapshot() {
             var reassignedViews: List<View> = emptyList()

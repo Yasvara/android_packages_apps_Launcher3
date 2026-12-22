@@ -356,6 +356,7 @@ class ScalingWorkspaceRevealAnim(
                 val removalTransaction = SurfaceTransaction()
                 removalTransaction.forSurface(it).setRemove()
                 surfaceTransactionApplier.scheduleApply(removalTransaction)
+                it.release()
             }
         }
         blurLayer = null

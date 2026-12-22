@@ -86,6 +86,14 @@ public class OtherActivityInputConsumer extends ContextWrapper implements InputC
     // Minimum angle of a gesture's coordinate where a release goes to overview.
     public static final int OVERVIEW_MIN_DEGREES = 15;
 
+    // Extra slop and minimum upward angle when IME sits flush at the bottom edge (hideImeSpace).
+    private static final float YAS_IME_GUARD_SLOP_MULTIPLIER = 1.6f;
+    private static final int YAS_IME_GUARD_MIN_DEGREES = 20;
+
+    // Moderate extra slop when the gesture pill is hidden (navigation_bar_hint == 0), so casual
+    // taps or micro-drags on bottom app tab bars do not pilfer into home/quickswitch.
+    private static final float YAS_FULLSCREEN_NAV_GUARD_SLOP_MULTIPLIER = 1.6f;
+
     private final RecentsAnimationDeviceState mDeviceState;
     private final NavBarPosition mNavBarPosition;
     private final TaskAnimationManager mTaskAnimationManager;
@@ -116,6 +124,7 @@ public class OtherActivityInputConsumer extends ContextWrapper implements InputC
 
     private final float mSquaredTouchSlop;
     private final boolean mDisableHorizontalSwipe;
+    private final boolean mYasImeGestureGuardActive;
 
     // Slop used to check when we start moving window.
     private boolean mPassedWindowMoveSlop;
@@ -168,8 +177,19 @@ public class OtherActivityInputConsumer extends ContextWrapper implements InputC
         boolean continuingPreviousGesture = mTaskAnimationManager.isRecentsAnimationRunning();
         mShouldDeferDown = !continuingPreviousGesture && (isDeferredDownTarget || isInDesktopMode);
 
-        mTouchSlop = mDeviceState.getTouchSlop();
-        mSquaredTouchSlop = mDeviceState.getSquaredTouchSlop();
+        mYasImeGestureGuardActive = !continuingPreviousGesture
+                && mDeviceState.isYasImeGestureGuardActive();
+        boolean yasFullscreenNavGuardActive = !continuingPreviousGesture
+                && mDeviceState.isYasFullscreenNavGuardActive();
+        float baseTouchSlop = mDeviceState.getTouchSlop();
+        if (mYasImeGestureGuardActive) {
+            mTouchSlop = baseTouchSlop * YAS_IME_GUARD_SLOP_MULTIPLIER;
+        } else if (yasFullscreenNavGuardActive) {
+            mTouchSlop = baseTouchSlop * YAS_FULLSCREEN_NAV_GUARD_SLOP_MULTIPLIER;
+        } else {
+            mTouchSlop = baseTouchSlop;
+        }
+        mSquaredTouchSlop = mTouchSlop * mTouchSlop;
 
         mPassedPilferInputSlop = mPassedWindowMoveSlop = continuingPreviousGesture;
         mStartDisplacement = continuingPreviousGesture ? 0 : -mTouchSlop;
@@ -372,7 +392,11 @@ public class OtherActivityInputConsumer extends ContextWrapper implements InputC
                         boolean noQuickstepForFourFingerGesture =
                                 (!isLikelyToStartNewTask || disableFourFingerQuickSwitch)
                                         && mGestureState.isFourFingerTrackpadGesture();
-                        if (isHorizontalSwipeWhenDisabled || noQuickSwitchForThreeFingerGesture
+                        boolean rejectedByYasImeGuard = mYasImeGestureGuardActive
+                                && !isTrackpadGesture
+                                && (upDist <= 0 || degrees < YAS_IME_GUARD_MIN_DEGREES);
+                        if (isHorizontalSwipeWhenDisabled || rejectedByYasImeGuard
+                                || noQuickSwitchForThreeFingerGesture
                                 || noQuickstepForFourFingerGesture) {
                             forceCancelGesture(ev);
                             break;

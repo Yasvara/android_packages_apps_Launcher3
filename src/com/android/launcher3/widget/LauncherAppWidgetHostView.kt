@@ -311,6 +311,9 @@ open class LauncherAppWidgetHostView(context: Context) :
         mIsAttachedToWindow = false
         checkIfAutoAdvance()
         widgetTransitionAnimation?.cancel()
+        if (!reapplyOnResumeUpdates) {
+            lastRemoteViews = null
+        }
     }
 
     override fun cancelLongPress() {

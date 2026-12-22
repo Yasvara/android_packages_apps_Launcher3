@@ -64,11 +64,20 @@ class TaskbarStashViaTouchController(val controllers: TaskbarControllers) : Touc
     fun updateGestureHeight() {
         if (!enabled) return
 
-        val gestureHeight: Int =
+        val rawGestureHeight: Int =
             ResourceUtils.getNavbarSize(
                 ResourceUtils.NAVBAR_BOTTOM_GESTURE_SIZE,
                 activity.resources,
             )
+        val gestureHeight: Int =
+            if (!activity.isNavbarHintEnabled) {
+                val fsHeight =
+                    Math.round(13f * activity.resources.displayMetrics.density)
+                        .coerceAtLeast(1)
+                minOf(rawGestureHeight, fsHeight)
+            } else {
+                rawGestureHeight
+            }
         gestureHeightYThreshold =
             (activity.deviceProfile.deviceProperties.heightPx - gestureHeight).toFloat()
     }

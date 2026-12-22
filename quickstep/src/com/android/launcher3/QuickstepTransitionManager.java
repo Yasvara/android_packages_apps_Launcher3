@@ -1426,6 +1426,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             SurfaceTransaction surfaceTransaction = new SurfaceTransaction();
             surfaceTransaction.getTransaction().remove(scrimLayer);
             applier.scheduleApply(surfaceTransaction);
+            scrimLayer.release();
         }
     }
 
@@ -1471,6 +1472,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 // Use try-with-resources to ensure the transaction gets closed.
                 try (SurfaceControl.Transaction transaction = new SurfaceControl.Transaction()) {
                     transaction.remove(dimLayer).apply();
+                } finally {
+                    dimLayer.release();
                 }
             }));
         }

@@ -16,7 +16,7 @@
 package com.android.quickstep
 
 import android.app.ActivityManager.RunningTaskInfo
-import android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
+import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.Intent
 import android.os.UserHandle
@@ -209,8 +209,10 @@ constructor(
     }
 
     fun onTrimMemory(level: Int) {
-        if (level == TRIM_MEMORY_RUNNING_CRITICAL) {
-            // Clear everything once we reach a low-mem situation
+        if (
+            level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN ||
+                level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
+        ) {
             thumbnailCache.clear()
             iconCache.clearCache()
         }

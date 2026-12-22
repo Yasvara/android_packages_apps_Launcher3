@@ -485,8 +485,7 @@ public class FallbackSwipeHandler extends
         public void update(RectF currentRect, float progress, float radius, int overlayAlpha) {
             if (mSurfaceControl != null) {
                 currentRect.roundOut(mTempRect);
-                Transaction t = new Transaction();
-                try {
+                try (Transaction t = new Transaction()) {
                     t.setGeometry(mSurfaceControl, null, mTempRect, Surface.ROTATION_0);
                     t.apply();
                 } catch (RuntimeException e) {

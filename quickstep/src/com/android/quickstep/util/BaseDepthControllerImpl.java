@@ -410,6 +410,7 @@ public class BaseDepthControllerImpl<
             Log.d(TAG, "setupBlurSurface: removing blur surface " + mBlurSurface);
             surfaceTransaction = new SurfaceTransaction();
             surfaceTransaction.forSurface(mBlurSurface).setRemove();
+            mBlurSurface.release();
             mBlurSurface = null;
         }
         return surfaceTransaction;

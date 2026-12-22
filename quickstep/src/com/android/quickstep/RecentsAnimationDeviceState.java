@@ -54,6 +54,7 @@ import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_T
 
 import android.app.ActivityTaskManager;
 import android.content.Context;
+import android.database.ContentObserver;
 import android.graphics.Region;
 import android.net.Uri;
 import android.os.RemoteException;
@@ -92,6 +93,8 @@ import com.android.systemui.shared.system.QuickStepContract;
 import com.android.systemui.shared.system.QuickStepContract.SystemUiStateFlags;
 import com.android.systemui.shared.system.TaskStackChangeListener;
 import com.android.systemui.shared.system.TaskStackChangeListeners;
+
+import org.json.JSONObject;
 
 import java.io.PrintWriter;
 import java.util.function.Function;
@@ -146,6 +149,10 @@ public class RecentsAnimationDeviceState implements ExclusionListener {
     private final boolean mIsOneHandedModeSupported;
     private boolean mPipIsActive;
     private boolean mIsPredictiveBackToHomeInProgress;
+    private boolean mYasHideImeSpace;
+    private boolean mYasImeGestureGuardActive;
+    private boolean mYasNavbarHintEnabled = true;
+    private boolean mYasFullscreenNavGuardActive;
 
     private int mGestureBlockingTaskId = -1;
     private @NonNull Region mExclusionRegion = GestureExclusionManager.EMPTY_REGION;
@@ -239,6 +246,44 @@ public class RecentsAnimationDeviceState implements ExclusionListener {
         TaskStackChangeListeners.getInstance().registerTaskStackListener(mPipListener);
         lifeCycle.addCloseable(() ->
                 TaskStackChangeListeners.getInstance().unregisterTaskStackListener(mPipListener));
+
+        mYasHideImeSpace = readYasHideImeSpace();
+        mYasNavbarHintEnabled = readYasNavbarHintEnabled();
+        ContentObserver yasThemeObserver = new ContentObserver(MAIN_EXECUTOR.getHandler()) {
+            @Override
+            public void onChange(boolean selfChange) {
+                boolean next = readYasHideImeSpace();
+                if (next != mYasHideImeSpace) {
+                    mYasHideImeSpace = next;
+                    updateYasImeGestureRegion();
+                }
+            }
+        };
+        ContentObserver yasNavHintObserver = new ContentObserver(MAIN_EXECUTOR.getHandler()) {
+            @Override
+            public void onChange(boolean selfChange) {
+                boolean next = readYasNavbarHintEnabled();
+                if (next != mYasNavbarHintEnabled) {
+                    mYasNavbarHintEnabled = next;
+                    updateYasImeGestureRegion();
+                }
+            }
+        };
+        try {
+            mContext.getContentResolver().registerContentObserver(
+                    Settings.Secure.getUriFor("yasvara_theme"), false, yasThemeObserver);
+            mContext.getContentResolver().registerContentObserver(
+                    Settings.System.getUriFor("navigation_bar_hint"), false, yasNavHintObserver);
+            lifeCycle.addCloseable(() -> {
+                try {
+                    mContext.getContentResolver().unregisterContentObserver(yasThemeObserver);
+                    mContext.getContentResolver().unregisterContentObserver(yasNavHintObserver);
+                } catch (Throwable ignored) {
+                }
+            });
+        } catch (Throwable ignored) {
+        }
+        updateYasImeGestureRegion();
     }
 
     /**
@@ -273,6 +318,7 @@ public class RecentsAnimationDeviceState implements ExclusionListener {
             } else {
                 unregisterExclusionListener();
             }
+            updateYasImeGestureRegion();
         }
     }
 
@@ -394,6 +440,7 @@ public class RecentsAnimationDeviceState implements ExclusionListener {
      */
     public void setSysUIStateFlags(@SystemUiStateFlags long stateFlags) {
         mSystemUiStateFlags = stateFlags;
+        updateYasImeGestureRegion();
     }
 
     /**
@@ -403,6 +450,7 @@ public class RecentsAnimationDeviceState implements ExclusionListener {
      */
     public void clearSysUIStateFlags() {
         mSystemUiStateFlags = QuickStepContract.SYSUI_STATE_AWAKE;
+        updateYasImeGestureRegion();
     }
 
     /**
@@ -672,6 +720,55 @@ public class RecentsAnimationDeviceState implements ExclusionListener {
     }
 
     /**
+     * Returns true when full gestural nav is active, IME is visible, and Yasvara's hideImeSpace
+     * option places the keyboard directly against the bottom display edge.
+     */
+    public boolean isYasImeGestureGuardActive() {
+        return mMode == NO_BUTTON
+                && mYasHideImeSpace
+                && ((getSysuiStateFlags() & SYSUI_STATE_IME_VISIBLE) != 0);
+    }
+
+    private boolean readYasHideImeSpace() {
+        try {
+            String raw = Settings.Secure.getString(mContext.getContentResolver(), "yasvara_theme");
+            if (raw == null || !raw.contains("\"hideImeSpace\"")) {
+                return false;
+            }
+            JSONObject nav = new JSONObject(raw).optJSONObject("navbar");
+            return nav != null && nav.optBoolean("hideImeSpace", false);
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private boolean readYasNavbarHintEnabled() {
+        try {
+            return Settings.System.getInt(
+                    mContext.getContentResolver(), "navigation_bar_hint", 1) != 0;
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
+    public boolean isYasFullscreenNavGuardActive() {
+        return mMode == NO_BUTTON && !mYasNavbarHintEnabled;
+    }
+
+    private void updateYasImeGestureRegion() {
+        boolean imeActive = isYasImeGestureGuardActive();
+        if (imeActive != mYasImeGestureGuardActive) {
+            mYasImeGestureGuardActive = imeActive;
+            mRotationTouchHelper.setYasImeGestureGuardActive(imeActive);
+        }
+        boolean fsActive = isYasFullscreenNavGuardActive();
+        if (fsActive != mYasFullscreenNavGuardActive) {
+            mYasFullscreenNavGuardActive = fsActive;
+            mRotationTouchHelper.setYasFullscreenNavGuardActive(fsActive);
+        }
+    }
+
+    /**
      * Returns the touch slop for {@link InputConsumer}s to compare against before pilfering
      * pointers.
      */
@@ -723,6 +820,10 @@ public class RecentsAnimationDeviceState implements ExclusionListener {
         pw.println("  deferredGestureRegion=" + mDeferredGestureRegion.getBounds());
         pw.println("  exclusionRegion=" + mExclusionRegion.getBounds());
         pw.println("  pipIsActive=" + mPipIsActive);
+        pw.println("  yasHideImeSpace=" + mYasHideImeSpace);
+        pw.println("  yasImeGestureGuardActive=" + mYasImeGestureGuardActive);
+        pw.println("  yasNavbarHintEnabled=" + mYasNavbarHintEnabled);
+        pw.println("  yasFullscreenNavGuardActive=" + mYasFullscreenNavGuardActive);
         pw.println("  predictiveBackToHomeInProgress=" + mIsPredictiveBackToHomeInProgress);
         pw.println("  RotationTouchHelper:");
         mRotationTouchHelper.dump(pw);

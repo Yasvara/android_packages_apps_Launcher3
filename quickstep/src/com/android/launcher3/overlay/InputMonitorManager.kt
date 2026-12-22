@@ -86,9 +86,10 @@ class InputMonitorManager(private var overlayHost: OverlayHost, inputListener: I
                 // Remove the surface from hierarchy. Note that hiding the surface doesn't work
                 // because InputFlinger keeps dispatching input to a hidden surface (probably
                 // because WM doesn't notify InputFlinger)
-                val t = SurfaceControl.Transaction()
-                t.reparent(inputMonitor.surface, null)
-                t.apply(true)
+                SurfaceControl.Transaction().use { t ->
+                    t.reparent(inputMonitor.surface, null)
+                    t.apply(true)
+                }
 
                 monitor = inputMonitor
                 inputReceiver =
@@ -126,18 +127,19 @@ class InputMonitorManager(private var overlayHost: OverlayHost, inputListener: I
                 Log.e(TAG, error, IllegalStateException())
                 return
             }
-            val t = SurfaceControl.Transaction()
-            t.reparent(it, newParent)
-            t.setLayer(it, Int.MAX_VALUE)
-            reparentIdCounter++
-            val reparentId = reparentIdCounter
-            reparentPending = true
-            t.addTransactionCommittedListener(Executors.MAIN_EXECUTOR) {
-                if (reparentId == reparentIdCounter) {
-                    reparentPending = false
+            SurfaceControl.Transaction().use { t ->
+                t.reparent(it, newParent)
+                t.setLayer(it, Int.MAX_VALUE)
+                reparentIdCounter++
+                val reparentId = reparentIdCounter
+                reparentPending = true
+                t.addTransactionCommittedListener(Executors.MAIN_EXECUTOR) {
+                    if (reparentId == reparentIdCounter) {
+                        reparentPending = false
+                    }
                 }
+                t.apply()
             }
-            t.apply()
         }
     }
 
